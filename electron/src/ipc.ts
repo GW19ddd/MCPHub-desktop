@@ -4,6 +4,7 @@ export const IPC = {
   LogClear: 'mcphub:log:clear',
   Quit: 'mcphub:quit',
   OpenExternal: 'mcphub:open-external',
+  ToggleLog: 'mcphub:toggle-log',
 } as const;
 
 export interface StatusPayload {

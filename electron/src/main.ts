@@ -7,6 +7,7 @@ import {
   ipcMain,
   Menu,
   nativeImage,
+  Notification,
   shell,
   Tray,
 } from 'electron';
@@ -29,6 +30,7 @@ import {
 import { IPC, type StatusPayload } from './ipc.js';
 import { RingBuffer } from './logger.js';
 import { findFreePort } from './portProbe.js';
+import { buildInjectedScript } from './uiInject.js';
 
 const LOG_FLUSH_INTERVAL_MS = 100;
 const DEV_RESOURCES_DIR_OVERRIDE = process.env.MCPHUB_DEV_RESOURCES_DIR;
@@ -51,8 +53,10 @@ let startedAt = 0;
 
 const logBuffer = new RingBuffer<string>(LOG_RING_BUFFER_SIZE);
 let logFlushTimer: NodeJS.Timeout | null = null;
+let statusTimer: NodeJS.Timeout | null = null;
 let pendingLogLines: string[] = [];
 let tokenInjected = false;
+let suppressBalloon = false;
 
 // Resolve the backend resources root for both packaged and dev layouts.
 // Packaged: <process.resourcesPath>/backend (dist/, frontend/dist/,
@@ -152,6 +156,13 @@ function buildTrayMenu(): void {
           void shell.openExternal(`http://localhost:${port}`);
         },
       },
+      {
+        label: 'Toggle logs',
+        click: () => {
+          showWindow();
+          win?.webContents.send(IPC.ToggleLog);
+        },
+      },
       { type: 'separator' },
       {
         label: 'Restart backend',
@@ -205,8 +216,12 @@ async function initAuthAndWindow(): Promise<void> {
   }
   if (token) {
     tokenInjected = false;
+    // Remove any previously registered handler to avoid accumulating
+    // listeners across backend restarts.
+    win.webContents.removeAllListeners('did-finish-load');
     win.webContents.on('did-finish-load', () => {
       void injectToken(token);
+      void win?.webContents.executeJavaScript(buildInjectedScript(), true);
     });
   }
 }
@@ -280,7 +295,11 @@ async function startBackend(): Promise<void> {
           return;
         }
         setState('stopped');
-        showTrayBalloon('MCPHub backend stopped', `code=${code} signal=${signal}`);
+        if (suppressBalloon) {
+          suppressBalloon = false;
+        } else {
+          showTrayBalloon('MCPHub backend stopped', `code=${code} signal=${signal}`);
+        }
       },
       onReady: (readyPort) => {
         setState('running');
@@ -297,6 +316,7 @@ async function restartBackend(): Promise<void> {
   if (quitting) {
     return;
   }
+  suppressBalloon = true;
   if (backend) {
     await backend.stop();
   }
@@ -307,6 +327,19 @@ function showTrayBalloon(title: string, body: string): void {
   if (process.platform === 'win32' && tray) {
     tray.displayBalloon({ title, content: body });
   }
+}
+
+function showFirstRunNotificationIfNeeded(): void {
+  const cfg = loadAppConfig();
+  if (!cfg.firstRun || process.platform !== 'win32' || !Notification.isSupported()) {
+    return;
+  }
+  new Notification({
+    title: 'MCPHub',
+    body: 'MCPHub is still running in the system tray',
+  }).show();
+  cfg.firstRun = false;
+  saveAppConfig(cfg);
 }
 
 function createWindow(): void {
@@ -327,6 +360,7 @@ function createWindow(): void {
     if (!quitting) {
       e.preventDefault();
       win?.hide();
+      showFirstRunNotificationIfNeeded();
     }
   });
 
@@ -376,7 +410,7 @@ if (!hasSingleInstanceLock) {
     logFlushTimer = setInterval(flushLogs, LOG_FLUSH_INTERVAL_MS);
 
     // Status push loop.
-    setInterval(() => {
+    statusTimer = setInterval(() => {
       void pollStats();
       pushStatus();
     }, STATUS_PUSH_INTERVAL_MS);
@@ -402,6 +436,10 @@ app.on('before-quit', (e) => {
   if (logFlushTimer) {
     clearInterval(logFlushTimer);
     logFlushTimer = null;
+  }
+  if (statusTimer) {
+    clearInterval(statusTimer);
+    statusTimer = null;
   }
   const cleanup = async () => {
     if (backend) {
