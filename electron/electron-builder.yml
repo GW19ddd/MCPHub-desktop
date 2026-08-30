@@ -1,0 +1,22 @@
+appId: com.mcphub.desktop
+productName: MCPHub
+directories:
+  output: release
+files:
+  - dist/**/*
+extraResources:
+  - from: ../dist
+    to: backend/dist
+    filter: ["**/*"]
+  - from: ../frontend/dist
+    to: backend/frontend/dist
+    filter: ["**/*"]
+  - from: ../mcp_settings.json
+    to: backend/mcp_settings.json
+win:
+  target:
+    - target: portable
+      arch: [x64]
+  icon: assets/icon.ico
+portable:
+  artifactName: MCPHub-${version}-portable.${ext}

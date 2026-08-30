@@ -1,0 +1,13 @@
+# dependencies
+/node_modules
+
+# generated build output
+/dist
+/staging
+/release
+
+# package lockfiles (managed by pnpm at repo root)
+package-lock.json
+
+# logs
+*.log
