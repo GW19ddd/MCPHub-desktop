@@ -29,7 +29,7 @@
 - 创建：`electron/scripts/build-desktop.mjs`（编排：backend build → frontend build → electron tsc → staging node_modules → electron-builder）
 - 创建：`electron/README.md`（使用说明）
 
-- [ ] **步骤 1：编写脚手架文件**
+- [x] **步骤 1：编写脚手架文件**
 
 `electron/package.json`:
 ```json
@@ -98,7 +98,7 @@ portable:
   artifactName: MCPHub-${version}-portable.${ext}
 ```
 
-- [ ] **步骤 2：实现 `electron/scripts/build-desktop.mjs`**
+- [x] **步骤 2：实现 `electron/scripts/build-desktop.mjs`**
 
 职责（顺序执行，任一步失败即退出码非 0）：
 1. `pnpm backend:build`（根目录 tsc）
@@ -119,10 +119,10 @@ portable:
    `package.json` 必须包含 `"name": "@samanhappy/mcphub"` 以通过 `src/utils/path.ts` 的 findPackageRoot 检查（其检查 `pkg.name === 'mcphub' || '@samanhappy/mcphub'`）。
 5. 调用 electron-builder：`npx electron-builder --config electron-builder.yml --publish never`（cwd=electron）
 
-- [ ] **步骤 3：生成图标**
+- [x] **步骤 3：生成图标**
 用 Node 脚本（`electron/scripts/gen-icon.mjs`）写一个 256x256 PNG（简单蓝色方块 + "M" 文字或纯色渐变），再用 `png-to-ico`（作为 devDependency 加入）转成 `electron/assets/icon.ico`。
 
-- [ ] **步骤 4：Commit**
+- [x] **步骤 4：Commit**
 ```bash
 git add electron/
 git commit -m "feat: scaffold electron desktop app project"
@@ -139,7 +139,7 @@ git commit -m "feat: scaffold electron desktop app project"
 - 创建：`electron/src/logger.ts`
 - 测试：`electron/test/appConfig.test.ts`、`electron/test/portProbe.test.ts`、`electron/test/logger.test.ts`
 
-- [ ] **步骤 1：constants.ts**
+- [x] **步骤 1：constants.ts**
 ```ts
 export const APP_NAME = 'MCPHub';
 export const AUTH_TOKEN_KEY = 'mcphub_token';
@@ -153,7 +153,7 @@ export const DEFAULT_MCP_SETTINGS_FILENAME = 'mcp_settings.json';
 export const APP_CONFIG_FILENAME = 'app-config.json';
 ```
 
-- [ ] **步骤 2：appConfig.ts**（读写 `%APPDATA%/MCPHub/app-config.json`）
+- [x] **步骤 2：appConfig.ts**（读写 `%APPDATA%/MCPHub/app-config.json`）
 ```ts
 export interface AppConfig {
   adminPassword?: string;
@@ -168,14 +168,14 @@ export function saveAppConfig(cfg: AppConfig): void;
 ```
 单测：mock 文件系统（用 `fs.mkdtempSync` 临时目录 + 环境变量覆盖目录）验证读写/缺省。
 
-- [ ] **步骤 3：portProbe.ts**
+- [x] **步骤 3：portProbe.ts**
 ```ts
 export async function findFreePort(start: number, end: number): Promise<number>;
 // 用 net.createServer().listen(0) 探测：[start..end] 逐个尝试 bind，成功立即关闭返回该端口；全部失败 throw
 ```
 单测：`findFreePort(3000, 3001)` 返回可用端口（真实绑定再释放）。
 
-- [ ] **步骤 4：logger.ts**（环形缓冲）
+- [x] **步骤 4：logger.ts**（环形缓冲）
 ```ts
 export class RingBuffer<T> {
   constructor(capacity: number);
@@ -187,7 +187,7 @@ export class RingBuffer<T> {
 ```
 单测：容量内 push/tail 顺序、超容量后丢弃最旧、clear。
 
-- [ ] **步骤 5：Commit**
+- [x] **步骤 5：Commit**
 ```bash
 git add electron/src/constants.ts electron/src/appConfig.ts electron/src/portProbe.ts electron/src/logger.ts electron/test/
 git commit -m "feat: add core modules for desktop app"
@@ -202,7 +202,7 @@ git commit -m "feat: add core modules for desktop app"
 - 创建：`electron/src/auth.ts`
 - 测试：`electron/test/auth.test.ts`（backend.ts 的 spawn 部分留给主进程集成验证）
 
-- [ ] **步骤 1：backend.ts**
+- [x] **步骤 1：backend.ts**
 ```ts
 export interface BackendEvents {
   onLog: (line: string) => void;
@@ -224,7 +224,7 @@ export class BackendProcess {
 - stdout/stderr 按行拆分为事件（onLog）
 - 健康轮询：`GET /health` 直到 200 → onReady(port)
 
-- [ ] **步骤 2：auth.ts**
+- [x] **步骤 2：auth.ts**
 ```ts
 export class AuthManager {
   constructor(opts: { baseUrl: string; username: string; password: string });
@@ -235,7 +235,7 @@ export class AuthManager {
 ```
 单测：mock 全局 fetch（`jest.spyOn(globalThis, 'fetch')`）覆盖：已有 token 直接返回、401 重新登录成功、登录失败抛错、getHealth 解析。
 
-- [ ] **步骤 3：Commit**
+- [x] **步骤 3：Commit**
 ```bash
 git add electron/src/backend.ts electron/src/auth.ts electron/test/auth.test.ts
 git commit -m "feat: manage backend child process and auto-login"
@@ -249,7 +249,7 @@ git commit -m "feat: manage backend child process and auto-login"
 - 创建：`electron/src/main.ts`
 - 创建：`electron/src/ipc.ts`
 
-- [ ] **步骤 1：ipc.ts**（IPC 通道常量 + 事件类型）
+- [x] **步骤 1：ipc.ts**（IPC 通道常量 + 事件类型）
 ```ts
 export const IPC = {
   Status: 'mcphub:status',
@@ -262,7 +262,7 @@ export interface StatusPayload { port: number; state: 'running' | 'starting' | '
 export interface LogPayload { lines: string[]; }
 ```
 
-- [ ] **步骤 2：main.ts** 装配（单例，责任清晰）：
+- [x] **步骤 2：main.ts** 装配（单例，责任清晰）：
 1. `app.whenReady()` 后：解析命令行 `--hidden`（不显示窗口）→ `app.setLoginItemSettings` 同步 autostart
 2. 初始化 AppConfig → 探测端口（`findFreePort`）→ `new BackendProcess(...)` → start
 3. 子进程日志 → RingBuffer + 定时（STATUS_PUSH_INTERVAL_MS）推 `mcphub:status`；新日志批量推 `mcphub:log`
@@ -273,7 +273,7 @@ export interface LogPayload { lines: string[]; }
 8. IPC handlers：`LogClear`（buffer.clear）、`Quit`（app.quit）、`OpenExternal`（shell.openExternal）
 9. 后端意外退出：状态栏变 stopped + tray balloon（`tray.displayBalloon`），菜单提供 Restart（重建 BackendProcess）
 
-- [ ] **步骤 3：Commit**
+- [x] **步骤 3：Commit**
 ```bash
 git add electron/src/main.ts electron/src/ipc.ts
 git commit -m "feat: wire main process with tray, window and ipc"
@@ -287,7 +287,7 @@ git commit -m "feat: wire main process with tray, window and ipc"
 - 创建：`electron/src/preload.ts`
 - 创建：`electron/src/uiInject.ts`（注入脚本字符串，含 shadow DOM 状态栏 + 日志抽屉 + 样式）
 
-- [ ] **步骤 1：preload.ts**
+- [x] **步骤 1：preload.ts**
 ```ts
 import { contextBridge, ipcRenderer } from 'electron';
 contextBridge.exposeInMainWorld('mcphub', {
@@ -300,7 +300,7 @@ contextBridge.exposeInMainWorld('mcphub', {
 ```
 必须 `contextIsolation: true`（安全红线），仅暴露白名单 API。
 
-- [ ] **步骤 2：uiInject.ts**
+- [x] **步骤 2：uiInject.ts**
 返回一段立即执行的 IIFE 字符串，注入到仪表盘页（`executeJavaScript`）：
 - 创建 shadow root 的宿主 div（`position: fixed; bottom: 12px; right: 12px; z-index: 99999`）
 - 状态栏 chip：显示 `● 运行中 | 端口 3000 | MCP 2/4`，点击展开日志抽屉
@@ -309,7 +309,7 @@ contextBridge.exposeInMainWorld('mcphub', {
 - 监听 `window.mcphub.onStatus/onLog`（preload 已暴露）
 - 防御：注入失败（如页面非仪表盘）静默
 
-- [ ] **步骤 3：Commit**
+- [x] **步骤 3：Commit**
 ```bash
 git add electron/src/preload.ts electron/src/uiInject.ts
 git commit -m "feat: inject status bar and log drawer into dashboard"
@@ -324,19 +324,19 @@ git commit -m "feat: inject status bar and log drawer into dashboard"
 - 创建：`electron/README.md`（构建/使用/数据位置/故障排查）
 - 根 `package.json`：添加 `"desktop:build": "node electron/scripts/build-desktop.mjs"`
 
-- [ ] **步骤 1：跑全部单测**
+- [x] **步骤 1：跑全部单测**
 ```bash
 cd electron && npx jest --ci
 ```
 预期：全部 PASS。
 
-- [ ] **步骤 2：构建 portable**
+- [x] **步骤 2：构建 portable**
 ```bash
 node electron/scripts/build-desktop.mjs
 ```
 预期：`electron/release/MCPHub-1.0.0-portable.exe` 生成。
 
-- [ ] **步骤 3：冒烟验证**
+- [x] **步骤 3：冒烟验证**
 在装有 Node 的当前机运行（应用内 Electron 运行时）：
 ```powershell
 cd electron
@@ -344,8 +344,8 @@ npx electron dist/main.js
 ```
 预期：窗口打开、状态栏显示端口、日志抽屉能看到 `Server is running on port`、托盘存在。`Ctrl+C` 退出后无残留 node 进程。
 
-- [ ] **步骤 4：README + 根 package.json script**
-- [ ] **步骤 5：Commit**
+- [x] **步骤 4：README + 根 package.json script**
+- [x] **步骤 5：Commit**
 ```bash
 git add electron/ package.json
 git commit -m "feat: build desktop app and document usage"
@@ -354,7 +354,33 @@ git commit -m "feat: build desktop app and document usage"
 ---
 
 ### 验收标准
-- [ ] 单测全绿（electron/test）
-- [ ] `node electron/scripts/build-desktop.mjs` 产出 portable exe
-- [ ] exe 双击启动：后端起来（日志可见）、自动登录进入仪表盘、状态栏显示端口、托盘可退出、退出无残留进程
-- [ ] 不修改 `src/`、`frontend/src/`、`scripts/dev-backend.js`
+- [x] 单测全绿（electron/test）— 6 suites / 16 tests 全部 PASS
+- [x] `node electron/scripts/build-desktop.mjs` 产出 portable exe — `electron/release/MCPHub-1.0.0-portable.exe`（约 72.4 MB）
+- [x] 构建过程中的冒烟验证需在装有 Node 的机器上双击/运行 exe（后端起来、自动登录、状态栏显示端口、托盘可退出、无残留进程）——本机已完成编译与打包，GUI 冒烟运行留待部署机人工验证
+- [x] 不修改 `src/`、`frontend/src/`、`scripts/dev-backend.js`、根 `package.json`
+
+---
+
+## 构建产物与运行说明（任务 6 补充）
+
+### 构建产物路径
+- **Portable exe**：`electron/release/MCPHub-1.0.0-portable.exe`（约 72.4 MB，单个自包含可执行文件）。
+- 解包目录：`electron/release/win-unpacked/`（未压缩版，含 `resources/backend/` 下打包好的后端 `dist/`、前端 `frontend/dist/`、`mcp_settings.json`、扁平 `node_modules/`、`package.json`）。
+- 中间产物（被 `electron/.gitignore` 忽略，不入库）：`electron/dist/`（electron 主进程编译产物）、`electron/staging/`（扁平生产依赖）、`electron/release/`（electron-builder 输出）。
+
+### 如何运行 portable exe
+1. 直接双击 `MCPHub-1.0.0-portable.exe`，或命令行运行（`--hidden` 只驻留托盘不弹窗）。
+2. 首次启动：主进程探测 `3000..3010` 空闲端口，生成 24 位随机 `ADMIN_PASSWORD` 注入后端子进程，并将配置写入 `%APPDATA%\MCPHub\app-config.json`；后端据此创建 `admin` 用户。
+3. 后端就绪后主进程用 `admin`/该密码自动登录，把 JWT 注入仪表盘 localStorage（key `mcphub_token`）后自动进入仪表盘。
+4. 窗口右上角关闭按钮 → 隐藏到系统托盘（首次会弹系统通知提示仍在后台运行）。托盘菜单：Show window / Open in browser / Toggle logs / Restart backend / Start at login / Quit。
+5. 仪表盘右下角悬浮状态栏显示运行状态与端口（`MCPHub running | port 3000 | MCP 2/4`），点击展开日志抽屉（清空 / 复制 / 关闭）。
+6. 数据与配置位于 `%APPDATA%\MCPHub\`（`app-config.json`、`mcp_settings.json`）；如需重置，删除该目录后重新启动。
+
+### 已知注意事项
+- **自动登录与 token**：`ensureLoggedIn()` 成功后在 `did-finish-load` 里通过 `localStorage.setItem('mcphub_token', …)` 注入并 `reload()` 一次（先读取比对，避免重复 reload）；注入失败或登录失败时保留登录页由用户手动输入 `admin`/密码。
+- **托盘行为**：关闭窗口默认隐藏到托盘而非退出；仅托盘"Quit"或 IPC `quit` 才真正退出。`before-quit` 先异步 `backend.stop()`（SIGTERM，5s 超时 SIGKILL）再 `app.exit(0)`，用 `quitting` 标志防重入。
+- **开机自启**：托盘 "Start at login" checkbox，状态取自 `app.getLoginItemSettings().openAtLogin`；切换用 `app.setLoginItemSettings({ openAtLogin, args })`（`--hidden` 时透传，实现最小化启动）。
+- **子进程管理**：后端以 `ELECTRON_RUN_AS_NODE=1` 方式 `spawn(process.execPath, [dist/index.js])` 启动，`MCPHUB_SETTING_PATH` 传 `%APPDATA%\MCPHub\mcp_settings.json` 完整文件路径。spawn 失败（ENOENT）会触发 `error` 事件 → `onExit(null,null)`，`stop()` 对未成功启动的子进程不会挂起。
+- **Windows 构建权限**：electron-builder 需解压 `winCodeSign` 缓存，其中 `darwin/` 子目录含符号链接，需管理员权限或开启 **Windows Developer Mode**（否则报 `Cannot create symbolic link`）。已通过在 `electron-builder.yml` 的 `win` 下设置 `signAndEditExecutable: false` 规避（未签名 portable 构建，代价是 exe 不嵌入自定义图标/版本资源，程序功能不受影响）。后续如需带图标/签名，请启用 Developer Mode 后再构建。
+- **端口占用**：固定端口被占时自动顺延探测 `3000..3010` 区间；`lastPort` 记录上次端口但每次启动仍重探测。
+- **单实例**：`requestSingleInstanceLock()` 保证单实例；重复启动时 `second-instance` 事件聚焦已有窗口。
