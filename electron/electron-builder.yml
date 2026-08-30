@@ -15,7 +15,7 @@ extraResources:
     to: backend/mcp_settings.json
   - from: ../package.json
     to: backend/package.json
-  - from: ../staging/node_modules
+  - from: ./staging/node_modules
     to: backend/node_modules
     filter: ["**/*"]
 win:
