@@ -62,8 +62,10 @@ function startBackend(extraArgs) {
   console.log('[dev] Starting backend dev server');
   console.log('[dev] Using isolated development settings');
 
-  const pnpm = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
-  const child = spawn(pnpm, ['exec', 'tsx', 'watch', 'src/index.ts', ...extraArgs], {
+  // Spawning .cmd shims fails with EINVAL on Windows (Node >= 24). Run the tsx
+  // CLI directly with the current Node executable instead of `pnpm exec tsx`.
+  const tsxCli = path.join(projectRoot, 'node_modules', 'tsx', 'dist', 'cli.mjs');
+  const child = spawn(process.execPath, [tsxCli, 'watch', 'src/index.ts', ...extraArgs], {
     cwd: projectRoot,
     env: configuration.childEnvironment,
     stdio: 'inherit',
