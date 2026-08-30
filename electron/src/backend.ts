@@ -21,12 +21,21 @@ export interface BackendProcessOptions {
 }
 
 const STOP_TIMEOUT_MS = 5000;
+const POLL_FETCH_TIMEOUT_MS = 2000;
+
+// Injectable for tests; default spawns a real child process.
+export type SpawnFn = (
+  command: string,
+  args: string[],
+  options: { cwd: string; env: NodeJS.ProcessEnv; stdio: ['ignore', 'pipe', 'pipe'] }
+) => ChildProcess;
 
 export class BackendProcess {
   private child: ChildProcess | undefined;
   private readonly opts: BackendProcessOptions;
   private startedAt = 0;
   private pollTimer: NodeJS.Timeout | undefined;
+  private readyFired = false;
 
   constructor(opts: BackendProcessOptions) {
     this.opts = opts;
@@ -36,7 +45,7 @@ export class BackendProcess {
     return this.child?.pid;
   }
 
-  async start(): Promise<void> {
+  async start(spawnFn: SpawnFn = spawn): Promise<void> {
     const { resourcesDir, appDataDir, port, adminPassword, events } = this.opts;
 
     // Ensure the app data dir and seed mcp_settings.json if not present yet.
@@ -56,7 +65,7 @@ export class BackendProcess {
       NODE_ENV: 'production',
     };
 
-    const child = spawn(process.execPath, [entry], {
+    const child = spawnFn(process.execPath, [entry], {
       cwd: resourcesDir,
       env,
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -68,7 +77,11 @@ export class BackendProcess {
       const text = chunk.toString();
       for (const line of text.split(/\r?\n/)) {
         if (line.trim().length > 0) {
-          events.onLog(line);
+          try {
+            events.onLog(line);
+          } catch {
+            // An error in a consumer log handler must not crash the process.
+          }
         }
       }
     };
@@ -79,6 +92,13 @@ export class BackendProcess {
       this.clearPoll();
       this.child = undefined;
       events.onExit(code, signal);
+    });
+
+    // A failed spawn (e.g. ENOENT) emits 'error' rather than 'exit'.
+    child.on('error', (err) => {
+      this.clearPoll();
+      this.child = undefined;
+      events.onExit(null, null);
     });
 
     this.pollTimer = setInterval(() => {
@@ -93,9 +113,14 @@ export class BackendProcess {
     }
     try {
       const res = await fetch(`http://127.0.0.1:${this.opts.port}/health`, {
-        signal: AbortSignal.timeout(2000),
+        signal: AbortSignal.timeout(POLL_FETCH_TIMEOUT_MS),
       });
-      if (res.ok) {
+      // The backend may have been stopped while the request was in flight.
+      if (!this.child) {
+        return;
+      }
+      if (res.ok && !this.readyFired) {
+        this.readyFired = true;
         this.clearPoll();
         this.opts.events.onReady(this.opts.port);
       }
@@ -112,8 +137,8 @@ export class BackendProcess {
     }
     this.child = undefined;
 
+    // A child that never spawned (error) or already exited has nothing to kill.
     if (child.exitCode !== null || child.signalCode !== null) {
-      // Already exited.
       return;
     }
 
@@ -122,22 +147,33 @@ export class BackendProcess {
       const settle = () => {
         if (!settled) {
           settled = true;
+          clearTimeout(timeout);
           resolve();
         }
       };
 
+      // Settle on either 'exit' or 'error' so stop() never hangs on a
+      // child that failed to spawn.
       child.once('exit', settle);
+      child.once('error', settle);
 
-      child.kill('SIGTERM');
+      try {
+        child.kill('SIGTERM');
+      } catch {
+        settle();
+        return;
+      }
 
       // Force kill after the grace period.
       const timeout = setTimeout(() => {
         if (!settled) {
-          child.kill('SIGKILL');
+          try {
+            child.kill('SIGKILL');
+          } catch {
+            settle();
+          }
         }
       }, STOP_TIMEOUT_MS);
-
-      child.once('exit', () => clearTimeout(timeout));
     });
   }
 
