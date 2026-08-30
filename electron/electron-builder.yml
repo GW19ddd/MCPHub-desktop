@@ -13,6 +13,9 @@ extraResources:
     filter: ["**/*"]
   - from: ../mcp_settings.json
     to: backend/mcp_settings.json
+  - from: ../staging/node_modules
+    to: backend/node_modules
+    filter: ["**/*"]
 win:
   target:
     - target: portable
