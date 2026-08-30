@@ -4,6 +4,7 @@ directories:
   output: release
 files:
   - dist/**/*
+  - assets/**/*
 extraResources:
   - from: ../dist
     to: backend/dist
@@ -20,9 +21,15 @@ extraResources:
     filter: ["**/*"]
 win:
   target:
-    - target: portable
+    - target: nsis
       arch: [x64]
   icon: assets/icon.ico
   signAndEditExecutable: false
-portable:
-  artifactName: MCPHub-${version}-portable.${ext}
+nsis:
+  artifactName: MCPHub-${version}-setup.${ext}
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: MCPHub
+  deleteAppDataOnUninstall: false

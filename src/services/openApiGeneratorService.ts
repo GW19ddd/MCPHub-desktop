@@ -269,11 +269,11 @@ export async function generateOpenAPISpec(
       version: options.version || '1.0.0',
       contact: {
         name: 'MCPHub',
-        url: 'https://github.com/samanhappy/mcphub',
+        url: 'https://github.com/GW19ddd/MCPHub-desktop',
       },
       license: {
         name: 'ISC',
-        url: 'https://github.com/samanhappy/mcphub/blob/main/LICENSE',
+        url: 'https://github.com/GW19ddd/MCPHub-desktop/blob/main/LICENSE',
       },
     },
     servers: [

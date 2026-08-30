@@ -1,144 +1,91 @@
-# MCPHub : Le Hub Unifié pour les Serveurs MCP
+﻿# MCPHub — Application de Bureau
 
 [English](README.md) | Français | [中文版](README.zh.md)
 
-MCPHub facilite la gestion et la mise à l'échelle de plusieurs serveurs MCP (Model Context Protocol) en les organisant en points de terminaison HTTP streamables (SSE) flexibles, prenant en charge l'accès à tous les serveurs, à des serveurs individuels ou à des groupes de serveurs logiques.
+MCPHub est une application de bureau qui agrège plusieurs serveurs MCP (Model Context Protocol) derrière un hub unique et facile à gérer. Elle combine une coquille Electron, un backend Node.js/Express et un tableau de bord React — installez-la, ajoutez vos serveurs MCP et exposez-les aux clients IA (Claude Desktop, Cursor, etc.) via de simples points de terminaison HTTP/SSE.
 
 ![Aperçu du tableau de bord](assets/dashboard.fr.png)
 
-## 🌐 Démo en direct et Documentation
-
-- **Documentation** : [docs.mcphub.app](https://docs.mcphub.app/)
-- **Environnement de démo** : [demo.mcphub.app](https://demo.mcphub.app/)
-
-## 🚀 Fonctionnalités
+## ✨ Fonctionnalités
 
 - **Gestion centralisée** - Surveillez et contrôlez tous les serveurs MCP depuis un tableau de bord unifié
 - **Routage flexible** - Accédez à tous les serveurs, groupes spécifiques ou serveurs individuels via HTTP/SSE
 - **Visibilité granulaire par groupe** - Contrôlez indépendamment la visibilité des Tools, Prompts et Resources de chaque serveur dans un groupe
 - **Partage par serveur** - Gardez un serveur privé, partagez-le avec certains utilisateurs ou rendez-le public
-- **Routage intelligent** - Découverte d'outils propulsée par IA utilisant la recherche sémantique vectorielle ([En savoir plus](https://docs.mcphub.app/features/smart-routing))
-- **Compression des résultats d'outils** - Réduisez automatiquement les grands résultats texte avant qu'ils n'atteignent les clients
+- **Routage intelligent** - Découverte d'outils propulsée par IA utilisant la recherche sémantique vectorielle
+- **Proxy MCP Apps** - Transmettez de manière transparente les MCP Apps interactives sur les routes mono-serveur
+- **Compression des résultats d'outils** - Réduisez les grands résultats texte avant qu'ils n'atteignent les clients
 - **Configuration à chaud** - Ajoutez, supprimez ou mettez à jour les serveurs sans temps d'arrêt
-- **Support OAuth 2.0** - Modes client et serveur pour une authentification sécurisée ([En savoir plus](https://docs.mcphub.app/features/oauth))
-- **Connexion Sociale** - Support de connexion GitHub et Google via Better Auth (nécessite le mode Base de données)
-- **Mode Base de données** - Stockez la configuration dans PostgreSQL pour les environnements de production ([En savoir plus](https://docs.mcphub.app/configuration/database-configuration))
-- **Prêt pour Docker** - Déployez instantanément avec la configuration conteneurisée
+- **Support OAuth 2.0** - Modes client et serveur pour une authentification sécurisée
+- **Icône de la barre des tâches** - Accès rapide au tableau de bord, aux journaux et à la sortie depuis l'icône système
 
-## 🔧 Démarrage rapide
+## 📦 Téléchargement et installation
 
-### Configuration
+Téléchargez le dernier installeur Windows depuis la [page Releases](https://github.com/GW19ddd/MCPHub-desktop/releases) :
 
-Créez un fichier `mcp_settings.json` :
+- `MCPHub-<version>-setup.exe` — installeur NSIS (recommandé)
 
-```json
-{
-  "mcpServers": {
-    "time": {
-      "command": "npx",
-      "args": ["-y", "time-mcp"]
-    },
-    "fetch": {
-      "command": "uvx",
-      "args": ["mcp-server-fetch"]
-    }
-  }
-}
-```
+Étapes d'installation :
 
-📖 Consultez le [Guide de configuration](https://docs.mcphub.app/configuration/mcp-settings) pour les options complètes incluant OAuth, les variables d'environnement, et plus.
+1. Lancez l'installeur et suivez l'assistant (vous pouvez choisir le dossier d'installation).
+2. Lancez **MCPHub** depuis le raccourci du bureau ou du menu Démarrer.
+3. L'application démarre le serveur intégré sur le port `3000` et ouvre le tableau de bord.
 
-### Déploiement avec Docker
+> Si votre logiciel de sécurité signale l'installeur, ajoutez-le à la liste blanche — l'application n'est pas signée (pas de certificat de signature de code).
 
-```bash
-# Exécutez avec une configuration personnalisée (recommandé)
-docker run -p 3000:3000 -v ./mcp_settings.json:/app/mcp_settings.json -v ./data:/app/data samanhappy/mcphub
+## 🚀 Démarrage rapide
 
-# Ou exécutez avec les paramètres par défaut (montez ./data pour préserver l'état entre redémarrages)
-docker run -p 3000:3000 -v ./data:/app/data samanhappy/mcphub
-```
-
-Deux variantes d'image sont publiées sous `samanhappy/mcphub` :
-
-- **`latest`** — l'image par défaut. Inclut Node.js/pnpm, Python, uv/uvx, Git et les outils de compilation. Couvre la plupart des serveurs MCP.
-- **`latest-full`** — l'image étendue. Ajoute la chaîne d'outils Rust (Cargo/rustc), Docker Engine, et les navigateurs Playwright (Chrome + Firefox, amd64 uniquement). À utiliser pour les serveurs Rust ou les workflows conteneur-dans-conteneur. Téléchargement plus volumineux.
-
-Voir [Configuration Docker](https://docs.mcphub.app/configuration/docker-setup) pour les options de build et la configuration Docker-in-Docker.
-
-### Accéder au tableau de bord
-
-Ouvrez `http://localhost:3000` et connectez-vous avec le nom d'utilisateur `admin`. Au premier lancement, si la variable d'environnement `ADMIN_PASSWORD` n'est pas définie, un mot de passe aléatoire est généré et affiché dans les logs du serveur. Vous pouvez également prédéfinir le mot de passe :
-
-```bash
-# Docker : définir le mot de passe admin via une variable d'environnement
-docker run -p 3000:3000 -e ADMIN_PASSWORD=your-secure-password samanhappy/mcphub
-```
-
-> **Conseil :** Changez le mot de passe admin après la première connexion pour plus de sécurité.
-
-> **Mode headless :** définissez `DISABLE_WEB=true` pour ne plus servir l'interface web intégrée et exécuter MCPHub uniquement avec le backend/API et les endpoints MCP. C'est utile si vous gérez directement les serveurs via `mcp_settings.json`.
-
-### Connecter les clients IA
-
-Connectez les clients IA (Claude Desktop, Cursor, etc.) via :
+1. Connectez-vous avec les identifiants par défaut : `admin` / `admin123`.
+2. Dans la page **Servers**, ajoutez vos serveurs MCP (par ex. `npx -y time-mcp`, `uvx mcp-server-fetch`), ou modifiez `mcp_settings.json` dans le dossier de données de l'application.
+3. Connectez vos clients IA :
 
 ```
 http://localhost:3000/mcp           # Tous les serveurs
 http://localhost:3000/mcp/{group}   # Groupe spécifique
 http://localhost:3000/mcp/{server}  # Serveur spécifique
 http://localhost:3000/mcp/$smart    # Routage intelligent
-http://localhost:3000/mcp/$smart/{group}  # Routage intelligent dans un groupe
 ```
 
-> **Note de sécurité** : Les points de terminaison MCP nécessitent une authentification par défaut pour éviter toute exposition accidentelle. Pour autoriser l'accès MCP sans authentification, désactivez **Activer l'authentification Bearer** dans la section Clés. **Ignorer l'authentification** n'affecte que la connexion au tableau de bord. À utiliser uniquement dans des environnements de confiance.
-
-📖 Consultez la [Référence API](https://docs.mcphub.app/api-reference) pour la documentation détaillée des points de terminaison.
+> **Note de sécurité** : Les points de terminaison MCP nécessitent une authentification par défaut. Pour autoriser l'accès sans authentification, désactivez **Activer l'authentification Bearer** dans la section Clés. À utiliser uniquement dans des environnements de confiance.
 
 ## 📚 Documentation
 
-| Sujet                                                                                 | Description                                 |
-| ------------------------------------------------------------------------------------- | ------------------------------------------- |
-| [Démarrage rapide](https://docs.mcphub.app/quickstart)                               | Commencez en 5 minutes                      |
-| [Configuration](https://docs.mcphub.app/configuration/mcp-settings)                  | Options de configuration du serveur MCP     |
-| [Mode Base de données](https://docs.mcphub.app/configuration/database-configuration) | Configuration PostgreSQL pour la production |
-| [OAuth](https://docs.mcphub.app/features/oauth)                                      | Configuration client et serveur OAuth 2.0   |
-| [Routage intelligent](https://docs.mcphub.app/features/smart-routing)                | Découverte d'outils propulsée par IA        |
-| [Configuration Docker](https://docs.mcphub.app/configuration/docker-setup)           | Guide de déploiement Docker                 |
+- [Documentation (dossier docs/)](https://github.com/GW19ddd/MCPHub-desktop/tree/main/docs)
+- [Signaler un bug / Demander une fonctionnalité](https://github.com/GW19ddd/MCPHub-desktop/issues)
 
 ## 🧑‍💻 Développement local
 
 ```bash
-git clone https://github.com/samanhappy/mcphub.git
-cd mcphub
+git clone https://github.com/GW19ddd/MCPHub-desktop.git
+cd MCPHub-desktop
 pnpm install
 pnpm dev
 ```
 
-Le développement local utilise `admin` / `admin123` et stocke sa copie de configuration modifiable dans `data/mcp_settings.dev.json`, afin que le `mcp_settings.json` du dépôt reste sans identifiants par défaut.
+Le développement local utilise `admin` / `admin123` et stocke sa copie de configuration modifiable dans `data/mcp_settings.dev.json`.
 
-> Pour les utilisateurs Windows, démarrez le backend et le frontend séparément : `pnpm backend:dev`, `pnpm frontend:dev`
+> Pour les utilisateurs Windows, démarrez le backend et le frontend séparément : `pnpm backend:dev`, `pnpm frontend:dev`.
 
-📖 Consultez le [Guide de développement](https://docs.mcphub.app/development) pour les instructions de configuration détaillées.
+Construire l'application de bureau :
+
+```bash
+cd electron
+pnpm install
+pnpm build        # compile le processus principal Electron
+cd ..
+npx electron-builder --config electron/electron-builder.yml
+```
+
+L'installeur est écrit dans `release/MCPHub-<version>-setup.exe`.
 
 ## 🔍 Stack technique
 
+- **Coquille de bureau** : Electron
 - **Backend** : Node.js, Express, TypeScript (ESM)
 - **Frontend** : React, Vite, Tailwind CSS
 - **Stockage** : `mcp_settings.json` (par défaut) ; PostgreSQL via TypeORM avec pgvector pour le Smart Routing
-- **Authentification** : JWT + bcrypt pour les comptes locaux ; bearer keys ; serveur OAuth 2.0 intégré (`@node-oauth/oauth2-server`) ; Better Auth optionnel pour GitHub/Google
+- **Authentification** : JWT + bcrypt ; bearer keys ; serveur OAuth 2.0 intégré (`@node-oauth/oauth2-server`)
 - **Protocole** : Model Context Protocol SDK
-
-## 👥 Contribuer
-
-Les contributions sont les bienvenues ! Rejoignez notre [communauté Discord](https://discord.gg/2BJehJZVH5) pour des discussions et du support.
-
-## ❤️ Sponsor
-
-[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/samanhappy)
-
-## 🌟 Historique des étoiles
-
-[![Historique des étoiles](https://star-history.dera.page/svg?repos=samanhappy/mcphub&type=Date)](https://star-history.dera.page/#samanhappy/mcphub&Date)
 
 ## 📄 Licence
 

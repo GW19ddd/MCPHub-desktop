@@ -20,7 +20,10 @@ const getMCPRouterConfig = async () => {
 
   return {
     apiKey: mcpRouterConfig?.apiKey || process.env.MCPROUTER_API_KEY || '',
-    referer: mcpRouterConfig?.referer || process.env.MCPROUTER_REFERER || 'https://www.mcphub.app',
+    referer:
+      mcpRouterConfig?.referer ||
+      process.env.MCPROUTER_REFERER ||
+      'https://github.com/GW19ddd/MCPHub-desktop',
     title: mcpRouterConfig?.title || process.env.MCPROUTER_TITLE || 'MCPHub',
     baseUrl:
       mcpRouterConfig?.baseUrl || process.env.MCPROUTER_API_BASE || DEFAULT_MCPROUTER_API_BASE,
@@ -34,7 +37,7 @@ const getAxiosConfig = async (): Promise<AxiosRequestConfig> => {
   return {
     headers: {
       Authorization: mcpRouterConfig.apiKey ? `Bearer ${mcpRouterConfig.apiKey}` : '',
-      'HTTP-Referer': mcpRouterConfig.referer || 'https://www.mcphub.app',
+      'HTTP-Referer': mcpRouterConfig.referer || 'https://github.com/GW19ddd/MCPHub-desktop',
       'X-Title': mcpRouterConfig.title || 'MCPHub',
       'Content-Type': 'application/json',
     },

@@ -1,4 +1,3 @@
-import { randomBytes } from 'crypto';
 import * as path from 'path';
 
 import {
@@ -21,6 +20,7 @@ import {
 } from './appConfig.js';
 import {
   AUTH_TOKEN_KEY,
+  DEFAULT_ADMIN_PASSWORD,
   DEFAULT_ADMIN_USERNAME,
   LOG_RING_BUFFER_SIZE,
   PORT_RANGE_END,
@@ -80,10 +80,6 @@ function resolveResourcesDir(): string {
     // ignore; fall through to repo root
   }
   return repoRoot;
-}
-
-function generatePassword(): string {
-  return randomBytes(24).toString('base64url');
 }
 
 function setState(next: StatusPayload['state']): void {
@@ -272,7 +268,7 @@ async function startBackend(): Promise<void> {
   port = found;
   cfg.lastPort = found;
 
-  const adminPassword = cfg.adminPassword ?? generatePassword();
+  const adminPassword = cfg.adminPassword ?? DEFAULT_ADMIN_PASSWORD;
   cfg.adminPassword = adminPassword;
   cfg.firstRun = cfg.firstRun ?? true;
   saveAppConfig(cfg);
@@ -372,7 +368,7 @@ function createWindow(): void {
 }
 
 function createTray(): void {
-  const icon = nativeImage.createFromPath(path.join(__dirname, '..', 'assets', 'icon.png'));
+  const icon = nativeImage.createFromPath(path.join(__dirname, '..', 'assets', 'tray-icon.png'));
   icon.setTemplateImage(false);
   tray = new Tray(icon);
   tray.setToolTip('MCPHub');

@@ -1,8 +1,9 @@
 import { ChangelogUpdateInfo } from '../types/index.js';
 import { logger } from '../utils/logger.js';
 
-const DEFAULT_CHANGELOG_API_BASE = 'https://www.mcphub.app/api/v1/changelog';
-const DEFAULT_NPM_LATEST_URL = 'https://registry.npmjs.org/@samanhappy/mcphub/latest';
+const DEFAULT_GITHUB_LATEST_URL =
+  'https://api.github.com/repos/GW19ddd/MCPHub-desktop/releases/latest';
+const GITHUB_RELEASES_URL = 'https://github.com/GW19ddd/MCPHub-desktop/releases';
 const DEFAULT_TIMEOUT_MS = 5000;
 const DEFAULT_CACHE_TTL_SECONDS = 21600;
 
@@ -51,12 +52,7 @@ export async function getChangelogUpdateInfo(input: {
     return cachedUpdateInfo.data;
   }
 
-  const data = await fetchUpdateInfoFromMcphubWeb(currentVersion, locale).catch(async (error) => {
-    logger.warn('[changelog] mcphub-web update check failed, falling back to npm latest', {
-      error: error instanceof Error ? error.message : String(error),
-    });
-    return fetchNpmFallback(currentVersion, locale);
-  });
+  const data = await fetchUpdateInfo(currentVersion, locale);
 
   cachedUpdateInfo = {
     key: cacheKey,
@@ -67,7 +63,24 @@ export async function getChangelogUpdateInfo(input: {
   return data;
 }
 
-async function fetchUpdateInfoFromMcphubWeb(
+async function fetchUpdateInfo(
+  currentVersion: string,
+  locale: 'en' | 'zh',
+): Promise<ChangelogUpdateInfo> {
+  if (process.env.MCPHUB_CHANGELOG_API_BASE) {
+    try {
+      return await fetchUpdateInfoFromConfiguredEndpoint(currentVersion, locale);
+    } catch (error) {
+      logger.warn('[changelog] configured endpoint failed, falling back to GitHub releases', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return fetchGitHubLatest(currentVersion, locale);
+    }
+  }
+  return fetchGitHubLatest(currentVersion, locale);
+}
+
+async function fetchUpdateInfoFromConfiguredEndpoint(
   currentVersion: string,
   locale: 'en' | 'zh',
 ): Promise<ChangelogUpdateInfo> {
@@ -91,21 +104,24 @@ async function fetchUpdateInfoFromMcphubWeb(
   return envelope.data;
 }
 
-async function fetchNpmFallback(
+async function fetchGitHubLatest(
   currentVersion: string,
   locale: 'en' | 'zh',
 ): Promise<ChangelogUpdateInfo> {
   const allChangelogUrl = defaultChangelogUrl(locale);
-  const response = await fetch(process.env.MCPHUB_NPM_LATEST_URL || DEFAULT_NPM_LATEST_URL, {
-    headers: { Accept: 'application/json' },
+  const response = await fetch(process.env.MCPHUB_GITHUB_LATEST_URL || DEFAULT_GITHUB_LATEST_URL, {
+    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'MCPHub-desktop' },
     signal: AbortSignal.timeout(timeoutMs()),
   });
   if (!response.ok) {
-    throw new Error(`npm latest request failed: ${response.status}`);
+    throw new Error(`GitHub releases request failed: ${response.status}`);
   }
 
-  const payload = (await response.json().catch(() => ({}))) as { version?: string };
-  const latestVersion = payload.version || null;
+  const payload = (await response.json().catch(() => ({}))) as {
+    tag_name?: string;
+    html_url?: string;
+  };
+  const latestVersion = payload.tag_name || null;
   const hasUpdate =
     latestVersion !== null &&
     currentVersion !== 'dev' &&
@@ -116,9 +132,9 @@ async function fetchNpmFallback(
     hasUpdate,
     entries: [],
     totalUpdateCount: hasUpdate ? 1 : 0,
-    changelogUrl: latestVersion ? `${allChangelogUrl}/${latestVersion}` : allChangelogUrl,
+    changelogUrl: payload.html_url || allChangelogUrl,
     allChangelogUrl,
-    source: 'npm-fallback',
+    source: 'github-releases',
   };
 }
 
@@ -127,14 +143,16 @@ function normalizeLocale(value: string | undefined): 'en' | 'zh' {
 }
 
 function changelogApiBase(): string {
-  return (process.env.MCPHUB_CHANGELOG_API_BASE || DEFAULT_CHANGELOG_API_BASE).replace(/\/+$/, '');
+  return (process.env.MCPHUB_CHANGELOG_API_BASE || '').replace(/\/+$/, '');
 }
 
 function defaultChangelogUrl(locale: 'en' | 'zh'): string {
-  const siteBase = changelogApiBase()
-    .replace(/\/api\/v1\/changelog$/i, '')
-    .replace(/\/+$/, '');
-  return `${siteBase}${locale === 'zh' ? '/zh' : ''}/changelog`;
+  const configuredBase = changelogApiBase();
+  if (configuredBase) {
+    const siteBase = configuredBase.replace(/\/api\/v1\/changelog$/i, '').replace(/\/+$/, '');
+    return `${siteBase}${locale === 'zh' ? '/zh' : ''}/changelog`;
+  }
+  return GITHUB_RELEASES_URL;
 }
 
 function timeoutMs(): number {

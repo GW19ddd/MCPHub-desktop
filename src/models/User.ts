@@ -129,13 +129,22 @@ export const initializeDefaultUser = async (): Promise<void> => {
   const userDao = getUserDao();
   const users = await userDao.findAll();
 
+  // If an admin already exists and ADMIN_PASSWORD is provided (the desktop
+  // wrapper always injects one), keep the stored hash in sync so the admin
+  // can never be locked out by a config/hash mismatch.
+  const adminPasswordFromEnv = process.env.ADMIN_PASSWORD;
+  const admin = users.find((u) => u.username === 'admin' && u.isAdmin);
+  if (admin && adminPasswordFromEnv && !bcrypt.compareSync(adminPasswordFromEnv, admin.password)) {
+    await userDao.updatePassword('admin', adminPasswordFromEnv);
+    logger.log('Admin password synchronized from ADMIN_PASSWORD env var');
+  }
+
   if (users.length === 0) {
     const createDefaultAdmin = async (password: string): Promise<void> => {
       await userDao.createWithHashedPassword('admin', password, true);
       logger.log('Default admin user created');
     };
 
-    const adminPasswordFromEnv = process.env.ADMIN_PASSWORD;
     if (adminPasswordFromEnv) {
       await createDefaultAdmin(adminPasswordFromEnv);
       return;

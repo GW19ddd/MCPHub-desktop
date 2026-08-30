@@ -1,4 +1,4 @@
-{
+﻿{
   "$schema": "https://mintlify.com/docs.json",
   "theme": "mint",
   "name": "MCPHub Documentation",
@@ -173,20 +173,19 @@
   "navbar": {
     "links": [
       {
-        "label": "Demo",
-        "href": "https://demo.mcphub.app"
+        "label": "GitHub",
+        "href": "https://github.com/GW19ddd/MCPHub-desktop"
       }
     ],
     "primary": {
       "type": "button",
       "label": "Get Started",
-      "href": "https://docs.mcphub.app/quickstart"
+      "href": "https://github.com/GW19ddd/MCPHub-desktop/blob/main/docs/quickstart.mdx"
     }
   },
   "footer": {
     "socials": {
-      "github": "https://github.com/samanhappy/mcphub",
-      "discord": "https://discord.gg/2BJehJZVH5"
+      "github": "https://github.com/GW19ddd/MCPHub-desktop"
     }
   }
 }

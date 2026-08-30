@@ -31,3 +31,17 @@ temp-test-config/
 
 # GitGuardian cache
 .cache_ggshield
+
+# Electron portable build leftovers (accidentally extracted to repo root)
+/MCPHub.exe
+/chrome_*.pak
+/resources.pak
+/*.dll
+/icudtl.dat
+/snapshot_blob.bin
+/v8_context_snapshot.bin
+/vk_swiftshader_icd.json
+/locales/
+/resources/
+/LICENSE.electron.txt
+/LICENSES.chromium.html

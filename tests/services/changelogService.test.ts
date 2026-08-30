@@ -83,7 +83,7 @@ describe('changelogService', () => {
     expect(String((global.fetch as jest.Mock).mock.calls[0][0])).toContain('locale=zh');
   });
 
-  it('falls back to npm latest without release details', async () => {
+  it('falls back to GitHub releases latest when the configured endpoint fails', async () => {
     (global.fetch as jest.Mock)
       .mockResolvedValueOnce({
         ok: false,
@@ -91,7 +91,10 @@ describe('changelogService', () => {
       })
       .mockResolvedValueOnce({
         ok: true,
-        json: async () => ({ version: '1.0.12' }),
+        json: async () => ({
+          tag_name: '1.0.12',
+          html_url: 'https://github.com/GW19ddd/MCPHub-desktop/releases/tag/1.0.12',
+        }),
       });
 
     const result = await getChangelogUpdateInfo({ currentVersion: '1.0.11', locale: 'en' });
@@ -101,14 +104,14 @@ describe('changelogService', () => {
       hasUpdate: true,
       entries: [],
       totalUpdateCount: 1,
-      changelogUrl: 'https://updates.example.com/changelog/1.0.12',
+      changelogUrl: 'https://github.com/GW19ddd/MCPHub-desktop/releases/tag/1.0.12',
       allChangelogUrl: 'https://updates.example.com/changelog',
-      source: 'npm-fallback',
+      source: 'github-releases',
     });
     expect(global.fetch).toHaveBeenCalledTimes(2);
   });
 
-  it('handles invalid npm fallback JSON without throwing', async () => {
+  it('handles invalid GitHub fallback JSON without throwing', async () => {
     (global.fetch as jest.Mock)
       .mockResolvedValueOnce({
         ok: false,
@@ -130,7 +133,7 @@ describe('changelogService', () => {
       totalUpdateCount: 0,
       changelogUrl: 'https://updates.example.com/changelog',
       allChangelogUrl: 'https://updates.example.com/changelog',
-      source: 'npm-fallback',
+      source: 'github-releases',
     });
   });
 });

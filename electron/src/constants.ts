@@ -1,6 +1,7 @@
 export const APP_NAME = 'MCPHub';
 export const AUTH_TOKEN_KEY = 'mcphub_token';
 export const DEFAULT_ADMIN_USERNAME = 'admin';
+export const DEFAULT_ADMIN_PASSWORD = 'admin123';
 export const PORT_RANGE_START = 3000;
 export const PORT_RANGE_END = 3010;
 export const LOG_RING_BUFFER_SIZE = 2000;
