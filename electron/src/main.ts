@@ -23,13 +23,15 @@ import {
   DEFAULT_ADMIN_PASSWORD,
   DEFAULT_ADMIN_USERNAME,
   LOG_RING_BUFFER_SIZE,
+  MAX_START_ATTEMPTS,
   PORT_RANGE_END,
   PORT_RANGE_START,
+  STARTUP_READY_TIMEOUT_MS,
   STATUS_PUSH_INTERVAL_MS,
 } from './constants.js';
 import { IPC, type StatusPayload } from './ipc.js';
 import { RingBuffer } from './logger.js';
-import { findFreePort } from './portProbe.js';
+import { allocatePort } from './portProbe.js';
 import { buildInjectedScript } from './uiInject.js';
 
 const LOG_FLUSH_INTERVAL_MS = 100;
@@ -45,6 +47,8 @@ let auth: AuthManager | null = null;
 
 // Mutable runtime status pushed to the renderer over IPC.
 let port = 0;
+// True once the current backend run has reported healthy on /health.
+let backendReady = false;
 let state: StatusPayload['state'] = 'stopped';
 let pid: number | undefined;
 let connected = 0;
@@ -262,9 +266,12 @@ async function pollStats(): Promise<void> {
   }
 }
 
-async function startBackend(): Promise<void> {
+async function startBackend(attempt = 1): Promise<void> {
+  if (quitting) {
+    return;
+  }
   const cfg = loadAppConfig();
-  const found = await findFreePort(PORT_RANGE_START, PORT_RANGE_END);
+  const found = await allocatePort(PORT_RANGE_START, PORT_RANGE_END);
   port = found;
   cfg.lastPort = found;
 
@@ -277,7 +284,34 @@ async function startBackend(): Promise<void> {
   const appDataDir = getAppDataDir();
 
   startedAt = Date.now();
+  backendReady = false;
   setState('starting');
+
+  let readyThisRun = false;
+  let retried = false;
+  let readyTimeout: NodeJS.Timeout | undefined;
+
+  // Re-pick a port and restart when the backend cannot bind the chosen port
+  // (a race with another process) instead of leaving a blank window behind.
+  const scheduleRetry = (reason: string): void => {
+    if (retried || quitting || attempt >= MAX_START_ATTEMPTS) {
+      return;
+    }
+    retried = true;
+    if (readyTimeout) {
+      clearTimeout(readyTimeout);
+      readyTimeout = undefined;
+    }
+    onLog(`[desktop] backend failed to start on port ${port} (${reason}); retrying…`);
+    const stale = backend;
+    backend = null;
+    void (async () => {
+      if (stale) {
+        await stale.stop();
+      }
+      await startBackend(attempt + 1);
+    })();
+  };
 
   backend = new BackendProcess({
     resourcesDir,
@@ -285,12 +319,21 @@ async function startBackend(): Promise<void> {
     port,
     adminPassword,
     events: {
-      onLog,
+      onLog: (line) => {
+        onLog(line);
+        if (!readyThisRun && /EADDRINUSE|address already in use/i.test(line)) {
+          scheduleRetry('port in use');
+        }
+      },
       onExit: (code, signal) => {
         if (quitting) {
           return;
         }
         setState('stopped');
+        if (!readyThisRun) {
+          scheduleRetry(`exited before ready (code=${code} signal=${signal})`);
+          return;
+        }
         if (suppressBalloon) {
           suppressBalloon = false;
         } else {
@@ -298,7 +341,14 @@ async function startBackend(): Promise<void> {
         }
       },
       onReady: (readyPort) => {
+        readyThisRun = true;
+        backendReady = true;
+        if (readyTimeout) {
+          clearTimeout(readyTimeout);
+          readyTimeout = undefined;
+        }
         setState('running');
+        loadApp();
         void initAuthAndWindow();
       },
     },
@@ -306,6 +356,14 @@ async function startBackend(): Promise<void> {
 
   await backend.start();
   pid = backend.pid;
+
+  // Backstop for a silently swallowed bind failure: if health never reports
+  // within the grace period, assume the port is unusable and retry.
+  readyTimeout = setTimeout(() => {
+    if (!readyThisRun && !quitting) {
+      scheduleRetry('startup timeout');
+    }
+  }, STARTUP_READY_TIMEOUT_MS);
 }
 
 async function restartBackend(): Promise<void> {
@@ -338,6 +396,31 @@ function showFirstRunNotificationIfNeeded(): void {
   saveAppConfig(cfg);
 }
 
+function appUrl(): string {
+  return `http://127.0.0.1:${port}`;
+}
+
+// A tiny inline loading screen shown while the backend is still starting, so the
+// window is never blank when the port is busy and the backend restarts on a new one.
+function loadingPageUrl(): string {
+  const html =
+    '<!doctype html><html><head><meta charset="utf-8"><title>MCPHub</title>' +
+    '<style>html,body{height:100%;margin:0}body{display:flex;align-items:center;' +
+    'justify-content:center;font-family:system-ui,"Segoe UI",sans-serif;background:#fff;' +
+    'color:#333}.box{text-align:center}.spinner{width:36px;height:36px;margin:0 auto 16px;' +
+    'border:3px solid #e0e0e0;border-top-color:#3b82f6;border-radius:50%;' +
+    'animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}' +
+    '</style></head><body><div class="box"><div class="spinner"></div>' +
+    '<div>Starting MCPHub…</div></div></body></html>';
+  return 'data:text/html;charset=utf-8,' + encodeURIComponent(html);
+}
+
+function loadApp(): void {
+  if (win && !win.isDestroyed()) {
+    void win.loadURL(appUrl());
+  }
+}
+
 function createWindow(): void {
   win = new BrowserWindow({
     width: 1280,
@@ -364,7 +447,11 @@ function createWindow(): void {
     win = null;
   });
 
-  void win.loadURL(`http://127.0.0.1:${port}`);
+  if (backendReady) {
+    void win.loadURL(appUrl());
+  } else {
+    void win.loadURL(loadingPageUrl());
+  }
 }
 
 function createTray(): void {

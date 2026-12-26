@@ -23,6 +23,8 @@ win:
   target:
     - target: nsis
       arch: [x64]
+    - target: portable
+      arch: [x64]
   icon: assets/icon.ico
   signAndEditExecutable: false
 nsis:
@@ -33,3 +35,5 @@ nsis:
   createStartMenuShortcut: true
   shortcutName: MCPHub
   deleteAppDataOnUninstall: false
+portable:
+  artifactName: MCPHub-${version}-portable.${ext}
